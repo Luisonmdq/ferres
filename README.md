@@ -4,6 +4,7 @@ Mapa de OpenStreetMap con las ferreterías, ubicación, recorrido por las calles
 
 ## Archivos
 - `index.html`: la pantalla
+- `dictado.js`: notas por voz
 - `mapa.js`: mapa, ubicación y recálculo
 - `app.js`: lista, fichas y pedidos
 - `datos.js`: las ferreterías

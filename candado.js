@@ -1,7 +1,7 @@
 // Pide la clave si existe datos.cif; si no, carga la lista sin clave.
 (async()=>{
   const cargar=src=>new Promise((ok,mal)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=mal;document.body.appendChild(s)});
-  const resto=async()=>{for(const f of ['app.js','mapa.js','actualizar.js'])await cargar(f)};
+  const resto=async()=>{for(const f of ['dictado.js','app.js','mapa.js','actualizar.js'])await cargar(f)};
 
   let caja=null;
   try{const r=await fetch('datos.cif',{cache:'no-store'});if(r.ok)caja=await r.json()}catch(e){}

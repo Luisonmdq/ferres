@@ -271,9 +271,10 @@ function pintar(){
     const nota=el('small',{className:'nota',textContent:f.notas?'📝 '+f.notas:''});
     const texto=el('textarea',{value:f.notas||'',rows:2,placeholder:'Escribí un detalle',ariaLabel:'Detalle de '+f.n,hidden:!escribiendo.has(id)});
     texto.oninput=()=>{set(id,'notas',texto.value);nota.textContent=texto.value?'📝 '+texto.value:''};
+    const voz=microfono(texto);voz.hidden=texto.hidden;
     const lapiz=boton('✎ Nota',()=>{
-      texto.hidden=!texto.hidden;
-      if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);texto.focus()}
+      texto.hidden=!texto.hidden;voz.hidden=texto.hidden;
+      if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);if(!Voz)texto.focus()} // con dictado no se abre el teclado solo
     });
     const compro=el('input',{type:'checkbox',checked:!!f.compro&&!f.noex,disabled:!!f.noex});
     compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
@@ -282,7 +283,7 @@ function pintar(){
       el('label',{className:'cab'},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),' ',el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':coord(id)?'':' · sin ubicación en el mapa')}),nota)),
       el('div',{className:'acciones'},el('label',{className:'compro'},compro,'Compró'),fui,lapiz,
         boton(f.noex?'Sí existe':'No existe',()=>{noExiste(id,!f.noex);pintar()},'borrar')),
-      texto);
+      texto,voz);
   }));
   if(S.removed.length)filas.append(boton('↩ Recuperar la última eliminada ('+S.removed.length+')',recuperar));
 }

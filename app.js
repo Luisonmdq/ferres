@@ -24,7 +24,7 @@ function drawLinks(){
  for(let i=0;i<pend.length;i+=10){const t=pend.slice(i,i+10);links.append(link('Tramo '+(i/10+1)+': '+get(t[0]).n+' → '+get(t[t.length-1]).n,maps(t,!i&&!r.ids.some(x=>get(x).vis)?START:''),'btn go'))}
  links.append(link('Volver a Libertad y San Juan','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+START));
 }
-function field(id,k,label,type){const i=el(type==='area'?'textarea':'input',{value:get(id)[k]||''});if(type==='tel')i.inputMode='tel';i.oninput=()=>{set(id,k,i.value);if(k==='dir')drawLinks()};if(k==='tel'||k==='wa')i.onchange=draw;return el('label',{},label,i)}
+function field(id,k,label,type){const i=el(type==='area'?'textarea':'input',{value:get(id)[k]||''});if(type==='tel')i.inputMode='tel';i.oninput=()=>{set(id,k,i.value);if(k==='dir')drawLinks()};if(k==='tel'||k==='wa')i.onchange=draw;const l=el('label',{},label,i);return type==='area'?el('div',{},l,microfono(i)):l}
 const waNum=s=>{let n=s.replace(/\D/g,'').replace(/^54 ?9?/,'').replace(/^0/,'').replace(/^22315/,'223').replace(/^15/,'223');if(n.length===7)n='223'+n;return '549'+n};
 function card(id,n){
  const f=get(id),r=S.routes[cur];
