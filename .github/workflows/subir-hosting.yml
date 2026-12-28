@@ -1,0 +1,28 @@
+name: Subir al hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: subir-hosting
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    env:
+      FTP_SERVIDOR: ${{ secrets.FTP_SERVIDOR }}
+      FTP_USUARIO: ${{ secrets.FTP_USUARIO }}
+      LFTP_PASSWORD: ${{ secrets.FTP_CLAVE }}
+      FTP_CARPETA: ${{ secrets.FTP_CARPETA }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enviar por FTP cifrado
+        run: |
+          if [ -z "$FTP_SERVIDOR" ] || [ -z "$FTP_USUARIO" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "Faltan los datos del FTP en Settings > Secrets. No se sube nada."; exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          # version.txt va al final, para que la app se actualice cuando ya está todo
+          archivos="index.html estilo.css app.js mapa.js datos.js candado.js cripto.js dictado.js tema.js actualizar.js sw.js manifest.json icono-192.png icono-512.png"
+          [ -f datos.cif ] && archivos="$archivos datos.cif"
+          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set cmd:fail-exit true; set net:max-retries 2; set net:timeout 30; open --env-password -u \"$FTP_USUARIO\" \"$FTP_SERVIDOR\"; cd \"${FTP_CARPETA:-.}\"; mput $archivos; put version.txt; bye"
