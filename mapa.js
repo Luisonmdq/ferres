@@ -122,21 +122,62 @@ function maniobra(s){
   return '⬆ seguí derecho'+calle;
 }
 
-// hacia dónde vas: el GPS en movimiento; quieto y sin dato, hacia donde sigue la línea
-function direccion(){
-  if(rumbo!==null)return rumbo;
-  if(!linea||!pos)return null;
-  const q=linea.getLatLngs().find(q=>map.distance(pos,q)>30);
-  if(!q)return null;
+// Orientación: sobre la ruta manda la dirección de la calle (el GPS que tiembla no mueve el mapa);
+// fuera de la ruta, el rumbo del GPS. El giro se hace de a poco.
+const EN_RUTA=40,MIRAR=30;      // metros
+const MARGEN=4,MARGEN_GPS=20;   // grados que se ignoran
+let dirVista=null,dirMeta=null,cuadro=null,antes=0;
+const vuelta=a=>((a%360)+540)%360-180; // diferencia más corta entre dos rumbos
+
+function puntoEn(m){
+  const pts=linea.getLatLngs();
+  for(let i=1;i<pts.length;i++){
+    const d=map.distance(pts[i-1],pts[i]);
+    if(d>0&&m<=d){const t=m/d;return [pts[i-1].lat+(pts[i].lat-pts[i-1].lat)*t,pts[i-1].lng+(pts[i].lng-pts[i-1].lng)*t]}
+    m-=d;
+  }
+  const u=pts[pts.length-1];return [u.lat,u.lng];
+}
+function rumboEntre(a,b){
   const g=Math.PI/180;
-  return (Math.atan2((q.lng-pos[1])*Math.cos(pos[0]*g),q.lat-pos[0])/g+360)%360;
+  return (Math.atan2((b[1]-a[1])*Math.cos(a[0]*g),b[0]-a[0])/g+360)%360;
+}
+function direccion(){
+  if(navegando&&linea&&pos){
+    const p=proyectar(pos,ruta?ruta.tramo.distance+200:Infinity);
+    if(p.d<EN_RUTA){
+      const a=puntoEn(p.av),b=puntoEn(p.av+MIRAR);
+      if(map.distance(a,b)>3)return {d:rumboEntre(a,b),margen:MARGEN};
+    }
+  }
+  return rumbo!==null&&velocidad>3?{d:rumbo,margen:MARGEN_GPS}:null;
+}
+
+function aplicar(){
+  if(map.setBearing){
+    const b=navegando&&girar&&dirVista!==null?(360-dirVista)%360:0;
+    if(Math.abs(vuelta(b-map.getBearing()))>.1)map.setBearing(b);
+  }
+  const f=miPunto&&miPunto.getElement()&&miPunto.getElement().firstChild;
+  if(f&&dirVista!==null&&f.className==='yo-flecha')f.style.transform='rotate('+(dirVista+(map.getBearing?map.getBearing():0))+'deg)';
+}
+function animar(t){
+  const paso=1-Math.exp(-Math.min(t-antes,100)/350),falta=vuelta(dirMeta-dirVista);
+  antes=t;
+  dirVista=Math.abs(falta)<.5?dirMeta:(dirVista+falta*paso+360)%360;
+  aplicar();
+  cuadro=dirVista===dirMeta?null:requestAnimationFrame(animar);
 }
 // gira el mapa según la opción elegida
 function orientar(){
-  const d=navegando&&girar?direccion():0;
-  if(d!==null&&map.setBearing)map.setBearing((360-d)%360);
   barra.querySelector('.orientacion').textContent=girar?'Norte arriba':'Girar mapa';
-  if(miPunto)miPunto.setIcon(flecha());
+  const o=direccion();
+  if(o){
+    if(dirVista===null){dirVista=dirMeta=o.d;if(miPunto)miPunto.setIcon(flecha())}
+    else if(Math.abs(vuelta(o.d-dirMeta))>o.margen)dirMeta=o.d;
+  }
+  aplicar();
+  if(cuadro===null&&dirVista!==dirMeta){antes=performance.now();cuadro=requestAnimationFrame(animar)}
 }
 
 // actualiza los carteles según dónde estás
@@ -155,7 +196,7 @@ function guiar(){
 }
 
 function flecha(){
-  const g=rumbo===null?'<div class="yo-punto"></div>':'<div class="yo-flecha" style="transform:rotate('+Math.round(rumbo+(map.getBearing?map.getBearing():0))+'deg)"></div>';
+  const g=dirVista===null?'<div class="yo-punto"></div>':'<div class="yo-flecha"></div>';
   return L.divIcon({className:'yo',html:g,iconSize:[34,34],iconAnchor:[17,17]});
 }
 
