@@ -55,3 +55,7 @@ body.lista #panel{display:flex}
 .item input{width:24px;height:24px;flex:none}
 .item.done label span{opacity:.5}
 #barra .fila button{min-width:0}
+.st{flex-wrap:wrap}
+.st>details{flex:1;min-width:0}
+.st>.compro{display:flex;gap:8px;align-items:center;flex:0 0 100%;margin:4px 0 0;padding-left:34px}
+.st>.compro input{width:20px;height:20px;margin:0}

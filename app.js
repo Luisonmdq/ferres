@@ -27,7 +27,7 @@ function card(id,n){
  const f=get(id),r=S.routes[cur];
  const chk=el('input',{type:'checkbox',checked:!!f.vis,ariaLabel:'Visitada '+f.n});
  chk.onchange=()=>{set(id,'vis',chk.checked);draw()};
- const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.compro?' · 🛒 Compró':'')})));
+ const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir})));
  d.ontoggle=()=>{d.open?open.add(id):open.delete(id)};
  const row=el('div',{className:'row'});
  if(f.tel)row.append(link('Llamar','tel:'+f.tel.replace(/[^\d+]/g,'')));
@@ -48,7 +48,9 @@ function card(id,n){
  sel.onchange=()=>{r.ids.splice(r.ids.indexOf(id),1);S.routes[sel.value].ids.push(id);save();draw()};
  del.onclick=()=>{r.ids.splice(r.ids.indexOf(id),1);S.removed.push({id,r:cur});save();draw()};
  d.append(el('div',{className:'row'},up,dn,del),el('label',{},'Pasar a otro recorrido',sel));
- return el('div',{className:'st'+(f.vis||f.no?' done':'')},chk,d);
+ const cm=el('input',{type:'checkbox',checked:!!f.compro});
+ cm.onchange=()=>{set(id,'compro',cm.checked);draw()};
+ return el('div',{className:'st'+(f.vis||f.no?' done':'')},chk,d,el('label',{className:'compro'},cm,'Compró'));
 }
 function fillAfter(){const ids=S.routes[ar.value].ids;ap.replaceChildren(el('option',{value:-1,textContent:'Al principio'}),...ids.map((i,k)=>el('option',{value:k,textContent:(k+1)+'. '+get(i).n})));ap.value=ids.length-1}
 function draw(){
