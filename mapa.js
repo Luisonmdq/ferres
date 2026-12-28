@@ -86,7 +86,7 @@ async function calcular(forzar){
     else r=await pedir(base);
     if(!navegando||ids.join()!==clave)return;
     if(linea)linea.remove();
-    linea=L.polyline(r.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a63d6',weight:7,opacity:.75}).addTo(map);
+    linea=L.polyline(r.geometry.coordinates.map(c=>[c[1],c[0]]),{className:'ruta',weight:7,opacity:.8}).addTo(map);
     ruta={id:ids[0],tramo:r.legs[0]};
     orientar();
     guiar();
