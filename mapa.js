@@ -235,7 +235,7 @@ function iniciar(){
 }
 function terminar(){
   if(!navegando)return;
-  navegando=false;saltadas.clear();clearTimeout(reintento);limpiar();
+  navegando=false;saltadas.clear();clearTimeout(regreso);clearTimeout(reintento);limpiar();
   document.body.classList.remove('nav');
   orientar();
   map.invalidateSize();
@@ -261,7 +261,7 @@ function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no
 function pintar(){
   const r=S.routes[cur],q=buscar.value.trim().toLowerCase();
   panel.querySelector('#titulo').textContent=r.n;
-  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no&&!get(i).noex).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length+' · compraron '+r.ids.filter(i=>get(i).compro).length+' · no existen '+r.ids.filter(i=>get(i).noex).length;
+  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no&&!get(i).noex).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length+' · compraron '+r.ids.filter(i=>get(i).compro&&!get(i).noex).length+' · no existen '+r.ids.filter(i=>get(i).noex).length;
   filas.replaceChildren(...r.ids.map((id,n)=>{
     const f=get(id);
     if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
@@ -275,7 +275,7 @@ function pintar(){
       texto.hidden=!texto.hidden;
       if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);texto.focus()}
     });
-    const compro=el('input',{type:'checkbox',checked:!!f.compro});
+    const compro=el('input',{type:'checkbox',checked:!!f.compro&&!f.noex,disabled:!!f.noex});
     compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
     ir.ariaLabel='Ir a '+f.n;
     return el('div',{className:'item'+(f.vis||f.no||f.noex?' done':'')+(f.noex?' noex':'')},
@@ -298,7 +298,21 @@ destino.onclick=abrirLista;
 destino.setAttribute('role','button');destino.tabIndex=0;
 elegir.onclick=abrirLista;
 
-map.on('dragstart',()=>{siguiendo=false});
+// si movés el mapa con los dedos, a los 5 segundos de soltarlo vuelve a seguirte
+const VOLVER=5000;
+let regreso=null;
+function soltar(){
+  siguiendo=false;clearTimeout(regreso);
+}
+function esperar(){
+  clearTimeout(regreso);
+  regreso=setTimeout(()=>{if(!navegando)return;siguiendo=true;map.closePopup();if(pos)map.setView(pos,17);orientar()},VOLVER);
+}
+const lienzo=map.getContainer();
+['touchstart','mousedown'].forEach(t=>lienzo.addEventListener(t,soltar,{capture:true,passive:true}));
+['touchend','touchcancel'].forEach(t=>lienzo.addEventListener(t,e=>{if(!e.touches.length)esperar()},{capture:true,passive:true}));
+window.addEventListener('mouseup',()=>{if(!siguiendo)esperar()},true);
+lienzo.addEventListener('wheel',()=>{soltar();esperar()},{capture:true,passive:true});
 nav.onclick=iniciar;
 yo.onclick=()=>{ubicar();if(pos)map.setView(pos,16)};
 todos.onchange=drawMap;

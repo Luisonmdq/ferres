@@ -51,7 +51,7 @@ function card(id,n){
  sel.onchange=()=>{r.ids.splice(r.ids.indexOf(id),1);S.routes[sel.value].ids.push(id);save();draw()};
  del.onclick=()=>{noExiste(id,!f.noex);draw()};
  d.append(el('div',{className:'row'},up,dn,del),el('label',{},'Pasar a otro recorrido',sel));
- const cm=el('input',{type:'checkbox',checked:!!f.compro});
+ const cm=el('input',{type:'checkbox',checked:!!f.compro&&!f.noex,disabled:!!f.noex});
  cm.onchange=()=>{set(id,'compro',cm.checked);draw()};
  return el('div',{className:'st'+(f.vis||f.no||f.noex?' done':'')+(f.noex?' noex':'')},chk,d,el('label',{className:'compro'},cm,'Compró'));
 }
