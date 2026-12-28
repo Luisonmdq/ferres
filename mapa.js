@@ -19,7 +19,7 @@ const giro=el('div',{id:'giro',role:'status'});
 const destino=el('div',{id:'destino'});
 const boton=(t,f,c)=>{const b=el('button',{type:'button',textContent:t,className:c||''});b.onclick=f;return b};
 const barra=el('div',{id:'barra'},destino,el('div',{className:'fila'},
-  boton('✔ Ya fui, siguiente',()=>avanzar(true),'ok'),
+  mantener(boton('✔ Ya fui, siguiente',null,'ok'),()=>avanzar(true)),
   boton('Saltar',()=>avanzar(false))),
   el('div',{className:'fila'},
   boton('Centrar',()=>volver()),
@@ -46,7 +46,7 @@ function drawMap(){
       m.bindPopup(()=>{
         const d=el('div',{className:'pop'},el('b',{textContent:(n+1)+'. '+f.n}),el('div',{textContent:f.dir}));
         if(f.notas)d.append(el('div',{textContent:'📝 '+f.notas}));
-        const v=boton(f.vis?'Desmarcar visitada':'✔ Ya fui',()=>{set(id,'vis',!f.vis);map.closePopup();draw()});
+        const v=mantener(boton(f.vis?'Desmarcar visitada':'✔ Ya fui',null),()=>{set(id,'vis',!get(id).vis);map.closePopup();draw()});
         const ficha=boton('Ver ficha',()=>{terminar();cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)});
         d.append(v,ficha,link('Ir con Google Maps',maps([id])),boton('❌ No existe',()=>{noExiste(id,true);map.closePopup();if(navegando)limpiar();draw()},'borrar'));
         if(f.tel)d.append(link('Llamar '+f.tel,'tel:'+f.tel.replace(/[^\d+]/g,'')));
@@ -267,7 +267,7 @@ function pintar(){
     if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
     const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no&&!f.noex,disabled:!!f.noex});
     ir.onchange=()=>{set(id,'no',!ir.checked);if(ir.checked){set(id,'vis',false);saltadas.delete(id)}pintar()};
-    const fui=boton(f.vis?'✔ Fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
+    const fui=mantener(boton(f.vis?'✔ Fui':'Ya fui',null,f.vis?'si':''),()=>{set(id,'vis',!get(id).vis);pintar()});
     const nota=el('small',{className:'nota',textContent:f.notas?'📝 '+f.notas:''});
     const texto=el('textarea',{value:f.notas||'',rows:2,placeholder:'Escribí un detalle',ariaLabel:'Detalle de '+f.n,hidden:!escribiendo.has(id)});
     texto.oninput=()=>{set(id,'notas',texto.value);nota.textContent=texto.value?'📝 '+texto.value:''};

@@ -26,10 +26,34 @@ function drawLinks(){
 }
 function field(id,k,label,type){const i=el(type==='area'?'textarea':'input',{value:get(id)[k]||''});if(type==='tel')i.inputMode='tel';i.oninput=()=>{set(id,k,i.value);if(k==='dir')drawLinks()};if(k==='tel'||k==='wa')i.onchange=draw;const l=el('label',{},label,i);return type==='area'?el('div',{},l,microfono(i)):l}
 const waNum=s=>{let n=s.replace(/\D/g,'').replace(/^54 ?9?/,'').replace(/^0/,'').replace(/^22315/,'223').replace(/^15/,'223');if(n.length===7)n='223'+n;return '549'+n};
+// Para marcar o desmarcar "Ya fui" hay que mantener apretado 2 segundos (evita toques sin querer)
+const APRETAR=2000;
+let cartelito=null,borrarCartel=null;
+function avisar(t){
+  if(!cartelito){cartelito=el('div',{id:'cartelito',role:'status'});document.body.append(cartelito)}
+  cartelito.textContent=t;cartelito.hidden=false;
+  clearTimeout(borrarCartel);borrarCartel=setTimeout(()=>{cartelito.hidden=true},1800);
+}
+function mantener(e,accion){
+  let reloj=null,x=0,y=0;
+  const soltar=()=>{clearTimeout(reloj);reloj=null;e.classList.remove('apretando')};
+  const empezar=()=>{soltar();e.classList.add('apretando');reloj=setTimeout(()=>{soltar();if(navigator.vibrate)navigator.vibrate(60);accion()},APRETAR)};
+  const corto=()=>{if(reloj)avisar('Mantené apretado 2 segundos');soltar()};
+  e.classList.add('mantener');
+  e.addEventListener('pointerdown',v=>{if(v.button)return;x=v.clientX;y=v.clientY;empezar()});
+  e.addEventListener('pointerup',corto);
+  ['pointercancel','pointerleave','blur'].forEach(t=>e.addEventListener(t,soltar));
+  e.addEventListener('pointermove',v=>{if(reloj&&Math.hypot(v.clientX-x,v.clientY-y)>12)soltar()}); // estabas deslizando
+  e.addEventListener('keydown',v=>{if((v.key===' '||v.key==='Enter')&&!v.repeat){v.preventDefault();empezar()}});
+  e.addEventListener('keyup',v=>{if(v.key===' '||v.key==='Enter'){v.preventDefault();corto()}});
+  e.addEventListener('click',v=>v.preventDefault()); // un toque solo no cambia nada
+  e.addEventListener('contextmenu',v=>v.preventDefault());
+  return e;
+}
 function card(id,n){
  const f=get(id),r=S.routes[cur];
  const chk=el('input',{type:'checkbox',checked:!!f.vis,ariaLabel:'Visitada '+f.n});
- chk.onchange=()=>{set(id,'vis',chk.checked);draw()};
+ mantener(chk,()=>{set(id,'vis',!get(id).vis);draw()});
  const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':'')})));
  d.ontoggle=()=>{d.open?open.add(id):open.delete(id)};
  const row=el('div',{className:'row'});
