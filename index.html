@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorridos de ferreterías</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<h1>Ferreterías de Mar del Plata</h1>
+<small>Locales, direcciones y teléfonos tomados de Google Maps y de tu archivo. Puede faltar alguno o haber cerrado.</small>
+<div class="tabs" id="tabs"></div>
+<div class="bar"><button id="nav" type="button">▶ Iniciar recorrido</button><button id="yo" type="button">Centrar en mí</button><label><input type="checkbox" id="todos"> Ver todos</label></div>
+<div id="estado" class="mu" role="status"></div>
+<div id="map"></div>
+<div id="links"></div>
+<div id="list"></div>
+<details class="st"><summary><b>+ Agregar ferretería</b></summary>
+<form id="add">
+<input id="an" placeholder="Nombre" required>
+<input id="ad" placeholder="Dirección (calle y altura)" required>
+<input id="at" placeholder="Teléfono" inputmode="tel">
+<label>Recorrido<select id="ar"></select></label>
+<label>Después de<select id="ap"></select></label>
+<button class="btn go">Agregar</button>
+</form></details>
+<details class="st"><summary><b>Copia de seguridad</b></summary>
+<p class="mu">Los datos quedan solo en este navegador. Copiá el texto y guardalo, por ejemplo en un chat de WhatsApp con vos mismo.</p>
+<button id="cp">Copiar mis datos</button>
+<textarea id="bk" rows="4" placeholder="Para restaurar, pegá acá la copia"></textarea>
+<button id="rs">Restaurar</button> <span id="msg" class="mu"></span></details>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+<script src="mapa.js"></script>
+</body>
+</html>
