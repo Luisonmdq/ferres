@@ -29,7 +29,7 @@ const barra=el('div',{id:'barra'},destino,el('div',{className:'fila'},
 document.body.append(giro,barra);
 
 const coord=id=>{const m=/^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(point(id));return m?[+m[1],+m[2]]:null};
-const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&!get(i).no&&!saltadas.has(i)&&coord(i)).slice(0,PROXIMAS);
+const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&!get(i).no&&!get(i).noex&&!saltadas.has(i)&&coord(i)).slice(0,PROXIMAS);
 const aviso=t=>{estado.textContent=t;if(navegando&&!ruta)giro.textContent=t};
 const metros=m=>m<1000?Math.max(10,Math.round(m/10)*10)+' m':(m/1000).toFixed(1)+' km';
 
@@ -40,7 +40,7 @@ function drawMap(){
     r.ids.forEach((id,n)=>{
       const c=coord(id);if(!c)return;
       const f=get(id);
-      if(f.no&&!f.vis)return; // desmarcada en la lista: no se muestra
+      if(f.noex||(f.no&&!f.vis))return; // no existe o desmarcada: no se muestra
       const m=L.circleMarker(c,{radius:9,weight:2,color:'#fff',fillOpacity:1,fillColor:f.vis?'#888':COLORES[ri%4]}).addTo(marcas);
       m.bindTooltip(String(n+1));
       m.bindPopup(()=>{
@@ -48,7 +48,7 @@ function drawMap(){
         if(f.notas)d.append(el('div',{textContent:'📝 '+f.notas}));
         const v=boton(f.vis?'Desmarcar visitada':'✔ Ya fui',()=>{set(id,'vis',!f.vis);map.closePopup();draw()});
         const ficha=boton('Ver ficha',()=>{terminar();cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)});
-        d.append(v,ficha,link('Ir con Google Maps',maps([id])),boton('🗑 Eliminar punto',()=>{if(eliminar(id,ri)){map.closePopup();if(navegando)limpiar();draw()}},'borrar'));
+        d.append(v,ficha,link('Ir con Google Maps',maps([id])),boton('❌ No existe',()=>{noExiste(id,true);map.closePopup();if(navegando)limpiar();draw()},'borrar'));
         if(f.tel)d.append(link('Llamar '+f.tel,'tel:'+f.tel.replace(/[^\d+]/g,'')));
         return d;
       });
@@ -254,24 +254,18 @@ const panel=el('div',{id:'panel',role:'dialog',ariaLabel:'Elegir ferreterías'},
 document.body.append(panel);
 
 const escribiendo=new Set(); // filas con el detalle abierto
-// saca el punto del mapa y de la lista; se puede recuperar
-function eliminar(id,ri){
-  if(!confirm('¿Eliminar "'+get(id).n+'"?'))return false;
-  const ids=S.routes[ri].ids,i=ids.indexOf(id);
-  if(i<0)return false;
-  ids.splice(i,1);S.removed.push({id,r:ri});save();return true;
-}
+// devuelve los puntos que se habían eliminado con la versión anterior
 function recuperar(){const x=S.removed.pop();if(x){S.routes[x.r].ids.push(x.id);save();pintar()}}
 function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no)});pintar()}
 
 function pintar(){
   const r=S.routes[cur],q=buscar.value.trim().toLowerCase();
   panel.querySelector('#titulo').textContent=r.n;
-  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length+' · compraron '+r.ids.filter(i=>get(i).compro).length;
+  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no&&!get(i).noex).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length+' · compraron '+r.ids.filter(i=>get(i).compro).length+' · no existen '+r.ids.filter(i=>get(i).noex).length;
   filas.replaceChildren(...r.ids.map((id,n)=>{
     const f=get(id);
     if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
-    const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no});
+    const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no&&!f.noex,disabled:!!f.noex});
     ir.onchange=()=>{set(id,'no',!ir.checked);if(ir.checked){set(id,'vis',false);saltadas.delete(id)}pintar()};
     const fui=boton(f.vis?'✔ Ya fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
     const nota=el('small',{className:'nota',textContent:f.notas?'📝 '+f.notas:''});
@@ -283,10 +277,10 @@ function pintar(){
     });
     const compro=el('input',{type:'checkbox',checked:!!f.compro});
     compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
-    return el('div',{className:'item'+(f.vis||f.no?' done':'')},
+    return el('div',{className:'item'+(f.vis||f.no||f.noex?' done':'')},
       el('div',{className:'linea'},
-        el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}),nota)),
-        el('div',{className:'acciones'},fui,lapiz,boton('🗑 Eliminar',()=>{if(eliminar(id,cur))pintar()},'borrar'))),
+        el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':coord(id)?'':' · sin ubicación en el mapa')}),nota)),
+        el('div',{className:'acciones'},fui,lapiz,boton(f.noex?'Sí existe':'❌ No existe',()=>{noExiste(id,!f.noex);pintar()},'borrar'))),
       el('label',{className:'compro'},compro,'Compró'),
       texto);
   }));

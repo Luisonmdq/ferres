@@ -10,15 +10,18 @@ out.removed=(s.removed||[]).map(x=>({id:x.id,r:Math.max(0,out.routes.findIndex((
 let S=fresh(),cur=0,open=new Set(),canSave=true;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.routes){S=upgrade(s);if(S!==s)localStorage.setItem(KEY,JSON.stringify(S))}}catch(e){canSave=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg.textContent='No se pudo guardar en este navegador.'}};
-const get=id=>Object.assign({},D.base[id]||S.extra[id],S.edits[id]);
+// "No existe" queda anotado por local y también por nombre y dirección, para reconocerlo si se vuelve a cargar
+const huella=f=>(f.n+'|'+f.dir).normalize('NFD').replace(/[^a-z0-9|]/gi,'').toLowerCase();
+const get=id=>{const f=Object.assign({},D.base[id]||S.extra[id],S.edits[id]);if(S.noex&&S.noex[huella(f)])f.noex=true;return f};
+const noExiste=(id,si)=>{const h=huella(get(id));S.noex=S.noex||{};if(si)S.noex[h]=true;else delete S.noex[h];set(id,'noex',si)};
 const set=(id,k,v)=>{(S.edits[id]=S.edits[id]||{})[k]=v;save()};
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const point=id=>{const f=get(id),b=D.base[id];return b&&f.dir===b.dir?b.ll:f.dir+', Mar del Plata, Argentina'};
 const link=(txt,href,cls='btn')=>el('a',{href,target:'_blank',rel:'noopener',className:cls,textContent:txt});
 const maps=(ids,from)=>{const p=ids.map(point),d=p.pop();return 'https://www.google.com/maps/dir/?api=1&travelmode=driving'+(from?'&origin='+from:'')+'&destination='+encodeURIComponent(d)+(p.length?'&waypoints='+encodeURIComponent(p.join('|')):'')};
 function drawLinks(){
- const r=S.routes[cur],pend=r.ids.filter(i=>!get(i).vis&&!get(i).no),fuera=r.ids.filter(i=>get(i).no&&!get(i).vis).length;links.replaceChildren(el('p',{className:'mu',textContent:pend.length+' pendientes de '+r.ids.length+(fuera?' ('+fuera+' sin marcar para ir)':'')+'. Se empieza en Libertad y San Juan. Una vez que marcás visitadas, sale desde donde estás.'}));
- for(let i=0;i<pend.length;i+=10){const t=pend.slice(i,i+10);links.append(link('Tramo '+(i/10+1)+': '+get(t[0]).n+' → '+get(t[t.length-1]).n,maps(t,!i&&pend.length===r.ids.length?START:''),'btn go'))}
+ const r=S.routes[cur],pend=r.ids.filter(i=>!get(i).vis&&!get(i).no&&!get(i).noex),cierran=r.ids.filter(i=>get(i).noex).length,fuera=r.ids.filter(i=>get(i).no&&!get(i).vis&&!get(i).noex).length;links.replaceChildren(el('p',{className:'mu',textContent:pend.length+' pendientes de '+r.ids.length+(fuera?' ('+fuera+' sin marcar para ir)':'')+(cierran?' ('+cierran+' no existen)':'')+'. Se empieza en Libertad y San Juan. Una vez que marcás visitadas, sale desde donde estás.'}));
+ for(let i=0;i<pend.length;i+=10){const t=pend.slice(i,i+10);links.append(link('Tramo '+(i/10+1)+': '+get(t[0]).n+' → '+get(t[t.length-1]).n,maps(t,!i&&!r.ids.some(x=>get(x).vis)?START:''),'btn go'))}
  links.append(link('Volver a Libertad y San Juan','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+START));
 }
 function field(id,k,label,type){const i=el(type==='area'?'textarea':'input',{value:get(id)[k]||''});if(type==='tel')i.inputMode='tel';i.oninput=()=>{set(id,k,i.value);if(k==='dir')drawLinks()};if(k==='tel'||k==='wa')i.onchange=draw;return el('label',{},label,i)}
@@ -27,7 +30,7 @@ function card(id,n){
  const f=get(id),r=S.routes[cur];
  const chk=el('input',{type:'checkbox',checked:!!f.vis,ariaLabel:'Visitada '+f.n});
  chk.onchange=()=>{set(id,'vis',chk.checked);draw()};
- const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir})));
+ const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':'')})));
  d.ontoggle=()=>{d.open?open.add(id):open.delete(id)};
  const row=el('div',{className:'row'});
  if(f.tel)row.append(link('Llamar','tel:'+f.tel.replace(/[^\d+]/g,'')));
@@ -43,14 +46,14 @@ function card(id,n){
  if(f.wa&&ped.length)pd.append(link('Enviar pedido por WhatsApp','https://wa.me/'+waNum(f.wa)+'?text='+encodeURIComponent('Pedido:\n'+ped.map(p=>p.c+' × '+p.p).join('\n'))));
  d.append(pd);
  const move=s=>{const i=r.ids.indexOf(id),j=i+s;if(j<0||j>=r.ids.length)return;[r.ids[i],r.ids[j]]=[r.ids[j],r.ids[i]];save();draw()};
- const up=el('button',{textContent:'↑ Subir'}),dn=el('button',{textContent:'↓ Bajar'}),sel=el('select',{ariaLabel:'Recorrido'},...S.routes.map((x,i)=>el('option',{value:i,textContent:x.n,selected:i===cur}))),del=el('button',{textContent:'🗑 Eliminar'});
+ const up=el('button',{textContent:'↑ Subir'}),dn=el('button',{textContent:'↓ Bajar'}),sel=el('select',{ariaLabel:'Recorrido'},...S.routes.map((x,i)=>el('option',{value:i,textContent:x.n,selected:i===cur}))),del=el('button',{textContent:f.noex?'Sí existe':'❌ No existe'});
  up.onclick=()=>move(-1);dn.onclick=()=>move(1);
  sel.onchange=()=>{r.ids.splice(r.ids.indexOf(id),1);S.routes[sel.value].ids.push(id);save();draw()};
- del.onclick=()=>{if(!confirm('¿Eliminar "'+f.n+'"?'))return;r.ids.splice(r.ids.indexOf(id),1);S.removed.push({id,r:cur});save();draw()};
+ del.onclick=()=>{noExiste(id,!f.noex);draw()};
  d.append(el('div',{className:'row'},up,dn,del),el('label',{},'Pasar a otro recorrido',sel));
  const cm=el('input',{type:'checkbox',checked:!!f.compro});
  cm.onchange=()=>{set(id,'compro',cm.checked);draw()};
- return el('div',{className:'st'+(f.vis||f.no?' done':'')},chk,d,el('label',{className:'compro'},cm,'Compró'));
+ return el('div',{className:'st'+(f.vis||f.no||f.noex?' done':'')},chk,d,el('label',{className:'compro'},cm,'Compró'));
 }
 function fillAfter(){const ids=S.routes[ar.value].ids;ap.replaceChildren(el('option',{value:-1,textContent:'Al principio'}),...ids.map((i,k)=>el('option',{value:k,textContent:(k+1)+'. '+get(i).n})));ap.value=ids.length-1}
 function draw(){
