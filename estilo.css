@@ -65,3 +65,5 @@ body.cerrado>*:not(#candado){display:none}
 #candado input[type=password]{display:block;width:100%;box-sizing:border-box;padding:14px;font-size:1.1rem;margin-top:6px}
 #candado button{padding:14px;font-size:1.05rem;border-radius:10px;border:0;background:#1a63d6;color:#fff;font-weight:700}
 #panel button.borrar,.pop button.borrar{color:#b3261e}
+.item.noex b,.st.noex summary b,.st.noex summary small{text-decoration:line-through}
+.item.noex small:not(.nota){color:#b3261e}

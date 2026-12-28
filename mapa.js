@@ -277,7 +277,7 @@ function pintar(){
     });
     const compro=el('input',{type:'checkbox',checked:!!f.compro});
     compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
-    return el('div',{className:'item'+(f.vis||f.no||f.noex?' done':'')},
+    return el('div',{className:'item'+(f.vis||f.no||f.noex?' done':'')+(f.noex?' noex':'')},
       el('div',{className:'linea'},
         el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':coord(id)?'':' · sin ubicación en el mapa')}),nota)),
         el('div',{className:'acciones'},fui,lapiz,boton(f.noex?'Sí existe':'❌ No existe',()=>{noExiste(id,!f.noex);pintar()},'borrar'))),
