@@ -8,6 +8,8 @@ Mapa de OpenStreetMap con las ferreterías, ubicación, recorrido por las calles
 - `app.js`: lista, fichas y pedidos
 - `datos.js`: las ferreterías
 - `estilo.css`: colores y tamaños
+- `actualizar.js`, `sw.js`, `manifest.json`: instalación y actualización
+- `version.txt`: subir el número en cada cambio
 - `ferreterias-celular.html`: versión anterior en un solo archivo (no se actualiza)
 
 ## Publicar

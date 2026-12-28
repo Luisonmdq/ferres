@@ -1,18 +1,34 @@
-// Mapa de OpenStreetMap, posición y recorrido por las calles
+// Mapa de OpenStreetMap, posición, recorrido por las calles y modo navegación
 const SERVICIO='https://router.project-osrm.org/route/v1/driving/'; // gratuito, sin garantías
 const PROXIMAS=5;      // paradas que se dibujan por delante
 const DESVIO=60;       // metros fuera de la línea para recalcular
-const ESPERA=10000;    // milisegundos mínimos entre pedidos
+const ESPERA=10000;    // milisegundos mínimos entre recálculos por desvío
+const LLEGADA=60;      // metros para considerar que llegaste
 const COLORES=['#d32f2f','#1a63d6','#1d8e3c','#8e24aa'];
 
 const map=L.map('map').setView([-37.9855,-57.5584],13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
 const marcas=L.layerGroup().addTo(map);
-let linea=null,miPunto=null,pos=null,vigia=null,navegando=false,ultimo=0,clave='',pantalla=null,reintento=null;
+let linea=null,miPunto=null,pos=null,rumbo=null,velocidad=0,vigia=null,navegando=false,siguiendo=true,ultimo=0,clave='',pantalla=null,reintento=null,ruta=null;
+const saltadas=new Set();
+
+// carteles que se ven sobre el mapa mientras navegás
+const giro=el('div',{id:'giro',role:'status'});
+const destino=el('div',{id:'destino'});
+const boton=(t,f,c)=>{const b=el('button',{type:'button',textContent:t,className:c||''});b.onclick=f;return b};
+const barra=el('div',{id:'barra'},destino,el('div',{className:'fila'},
+  boton('✔ Ya fui, siguiente',()=>avanzar(true),'ok'),
+  boton('Saltar',()=>avanzar(false))),
+  el('div',{className:'fila'},
+  boton('Centrar',()=>{siguiendo=true;if(pos)map.setView(pos,17)}),
+  boton('Google Maps',()=>{const id=pendientes()[0];if(id)window.open(maps([id]),'_blank')}),
+  boton('Salir',()=>terminar())));
+document.body.append(giro,barra);
 
 const coord=id=>{const m=/^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(point(id));return m?[+m[1],+m[2]]:null};
-const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&coord(i)).slice(0,PROXIMAS);
-const aviso=t=>{estado.textContent=t};
+const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&!saltadas.has(i)&&coord(i)).slice(0,PROXIMAS);
+const aviso=t=>{estado.textContent=t;if(navegando&&!ruta)giro.textContent=t};
+const metros=m=>m<1000?Math.max(10,Math.round(m/10)*10)+' m':(m/1000).toFixed(1)+' km';
 
 function drawMap(){
   marcas.clearLayers();
@@ -25,10 +41,8 @@ function drawMap(){
       m.bindTooltip(String(n+1));
       m.bindPopup(()=>{
         const d=el('div',{className:'pop'},el('b',{textContent:(n+1)+'. '+f.n}),el('div',{textContent:f.dir}));
-        const v=el('button',{textContent:f.vis?'Desmarcar visitada':'✔ Visitada'});
-        v.onclick=()=>{set(id,'vis',!f.vis);map.closePopup();draw();if(navegando)calcular(true)};
-        const ficha=el('button',{textContent:'Ver ficha'});
-        ficha.onclick=()=>{cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)};
+        const v=boton(f.vis?'Desmarcar visitada':'✔ Ya fui',()=>{set(id,'vis',!f.vis);map.closePopup();draw()});
+        const ficha=boton('Ver ficha',()=>{terminar();cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)});
         d.append(v,ficha,link('Ir con Google Maps',maps([id])));
         if(f.tel)d.append(link('Llamar '+f.tel,'tel:'+f.tel.replace(/[^\d+]/g,'')));
         return d;
@@ -38,40 +52,87 @@ function drawMap(){
   if(navegando&&pendientes().join()!==clave)calcular(true);
 }
 
+// marca la próxima como visitada, o la deja para después, y pasa a la siguiente
+function avanzar(visitada){
+  const id=pendientes()[0];if(!id)return;
+  if(visitada)set(id,'vis',true);else saltadas.add(id);
+  limpiar();siguiendo=true;
+  giro.textContent='Calculando la siguiente…';
+  draw(); // vuelve a dibujar y recalcula
+}
+
+function limpiar(){if(linea){linea.remove();linea=null}ruta=null;clave='';destino.textContent=''}
+
 async function calcular(forzar){
-  if(!pos)return;
-  const falta=ESPERA-(Date.now()-ultimo);
+  if(!pos){aviso('Buscando tu ubicación…');return}
+  const falta=(forzar?1500:ESPERA)-(Date.now()-ultimo);
   if(falta>0){clearTimeout(reintento);reintento=setTimeout(()=>navegando&&(forzar||!linea||desvio(pos)>DESVIO)&&calcular(forzar),falta);return}
   const ids=pendientes();
   clave=ids.join();
-  if(linea){linea.remove();linea=null}
-  if(!ids.length){aviso('No quedan paradas pendientes en este recorrido.');return}
+  if(!ids.length){limpiar();aviso('No quedan paradas pendientes en este recorrido.');return}
   ultimo=Date.now();
   const puntos=[pos,...ids.map(coord)].map(p=>p[1]+','+p[0]).join(';');
+  const base=SERVICIO+puntos+'?overview=full&geometries=geojson&steps=true';
+  const pedir=u=>fetch(u).then(x=>x.json()).then(x=>{if(x.code!=='Ok')throw new Error(x.code);return x.routes[0]});
   try{
-    const r=await fetch(SERVICIO+puntos+'?overview=full&geometries=geojson').then(x=>x.json());
-    if(r.code!=='Ok')throw new Error(r.code);
+    let r;
+    // en movimiento, pide que el camino salga hacia donde vas
+    if(rumbo!==null&&velocidad>3)r=await pedir(base+'&bearings='+Math.round(rumbo)+',60'+';'.repeat(ids.length)).catch(()=>pedir(base));
+    else r=await pedir(base);
     if(!navegando||ids.join()!==clave)return;
     if(linea)linea.remove();
-    linea=L.polyline(r.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a63d6',weight:6,opacity:.7}).addTo(map);
-    aviso('Próxima: '+get(ids[0]).n+' ('+get(ids[0]).dir+') · '+(r.routes[0].legs[0].distance/1000).toFixed(1)+' km');
+    linea=L.polyline(r.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a63d6',weight:7,opacity:.75}).addTo(map);
+    ruta={id:ids[0],tramo:r.legs[0]};
+    guiar();
   }catch(e){
     clave='';
     aviso('No se pudo calcular el camino. Se reintenta solo; si sigue, usá Google Maps.');
   }
 }
 
-// distancia en metros de un punto a la línea dibujada
-function desvio(p){
+// punto de la línea más cercano: distancia a la línea y metros recorridos sobre ella
+function proyectar(p,hasta){
   const k=111320,kx=k*Math.cos(p[0]*Math.PI/180),pts=linea.getLatLngs();
-  let min=Infinity;
-  for(let i=1;i<pts.length;i++){
+  let min=Infinity,av=0,acum=0;
+  for(let i=1;i<pts.length&&acum<=hasta;i++){
     const ax=(pts[i-1].lng-p[1])*kx,ay=(pts[i-1].lat-p[0])*k;
     const dx=(pts[i].lng-p[1])*kx-ax,dy=(pts[i].lat-p[0])*k-ay;
     const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
-    min=Math.min(min,Math.hypot(ax+t*dx,ay+t*dy));
+    const d=Math.hypot(ax+t*dx,ay+t*dy),largo=Math.hypot(dx,dy);
+    if(d<min){min=d;av=acum+t*largo}
+    acum+=largo;
   }
-  return min;
+  return {d:min,av};
+}
+const desvio=p=>proyectar(p,Infinity).d;
+
+function maniobra(s){
+  const m=s.maneuver,calle=s.name?' en '+s.name:'';
+  const lado={left:'a la izquierda',right:'a la derecha','slight left':'levemente a la izquierda','slight right':'levemente a la derecha','sharp left':'cerrado a la izquierda','sharp right':'cerrado a la derecha'}[m.modifier];
+  if(m.type==='arrive')return '🏁 llegás a la ferretería';
+  if(m.type==='roundabout'||m.type==='rotary')return '⟳ en la rotonda, salida '+(m.exit||1)+calle;
+  if(m.modifier==='uturn')return '↶ pegá la vuelta'+calle;
+  if(lado)return (m.modifier.includes('left')?'⬅ ':'➡ ')+'doblá '+lado+calle;
+  return '⬆ seguí derecho'+calle;
+}
+
+// actualiza los carteles según dónde estás
+function guiar(){
+  if(!ruta||!pos||!linea)return;
+  const f=get(ruta.id),c=coord(ruta.id);
+  if(!c)return;
+  const {av}=proyectar(pos,ruta.tramo.distance+200);
+  let ini=0,paso=null;
+  for(const s of ruta.tramo.steps){if(ini>av+10){paso=s;break}ini+=s.distance}
+  const recto=map.distance(pos,c),llegaste=recto<LLEGADA;
+  giro.textContent=llegaste?'🏁 Llegaste':paso?'En '+metros(ini-av)+': '+maniobra(paso):'🏁 Estás llegando';
+  destino.replaceChildren(el('b',{textContent:f.n}),el('div',{textContent:f.dir+' · '+metros(Math.max(recto,ruta.tramo.distance-av))}));
+  estado.textContent='Próxima: '+f.n+' ('+f.dir+')';
+}
+
+function flecha(){
+  const g=rumbo===null?'<div class="yo-punto"></div>':'<div class="yo-flecha" style="transform:rotate('+Math.round(rumbo)+'deg)"></div>';
+  return L.divIcon({className:'yo',html:g,iconSize:[34,34],iconAnchor:[17,17]});
 }
 
 function ubicar(){
@@ -80,10 +141,14 @@ function ubicar(){
   vigia=navigator.geolocation.watchPosition(g=>{
     const primera=!pos;
     pos=[g.coords.latitude,g.coords.longitude];
-    if(!miPunto)miPunto=L.circleMarker(pos,{radius:10,color:'#000',weight:3,fillColor:'#ffd600',fillOpacity:1}).addTo(map);
-    miPunto.setLatLng(pos);
-    if(navegando){map.setView(pos,Math.max(map.getZoom(),16));if(!linea||desvio(pos)>DESVIO)calcular(false)}
-    else if(primera)map.setView(pos,15);
+    velocidad=g.coords.speed||0;
+    if(velocidad>1&&Number.isFinite(g.coords.heading))rumbo=g.coords.heading;
+    if(!miPunto)miPunto=L.marker(pos,{icon:flecha(),zIndexOffset:1000}).addTo(map);
+    miPunto.setLatLng(pos).setIcon(flecha());
+    if(navegando){
+      if(siguiendo)map.setView(pos,Math.max(map.getZoom(),17));
+      if(!linea||desvio(pos)>DESVIO)calcular(false);else guiar();
+    }else if(primera)map.setView(pos,15);
   },e=>{
     // un corte de señal no detiene el seguimiento; la falta de permiso sí
     if(e.code===1){navigator.geolocation.clearWatch(vigia);vigia=null;aviso('Falta el permiso de ubicación.')}
@@ -94,12 +159,25 @@ function ubicar(){
 async function pantallaEncendida(){try{pantalla=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(navegando&&document.visibilityState==='visible')pantallaEncendida()});
 
-nav.onclick=()=>{
-  navegando=!navegando;
-  nav.textContent=navegando?'■ Terminar':'▶ Iniciar recorrido';
-  if(navegando){aviso('Buscando tu ubicación…');ubicar();pantallaEncendida();calcular(true)}
-  else{if(linea){linea.remove();linea=null}clave='';if(pantalla)pantalla.release();aviso('')}
-};
+function iniciar(){
+  navegando=true;siguiendo=true;
+  document.body.classList.add('nav');
+  map.closePopup();map.invalidateSize();
+  giro.textContent='Buscando tu ubicación…';
+  if(pos)map.setView(pos,17);
+  ubicar();pantallaEncendida();calcular(true);
+}
+function terminar(){
+  if(!navegando)return;
+  navegando=false;saltadas.clear();clearTimeout(reintento);limpiar();
+  document.body.classList.remove('nav');
+  map.invalidateSize();
+  if(pantalla)pantalla.release();
+  estado.textContent='';
+}
+
+map.on('dragstart',()=>{siguiendo=false});
+nav.onclick=iniciar;
 yo.onclick=()=>{ubicar();if(pos)map.setView(pos,16)};
 todos.onchange=drawMap;
 drawMap();
