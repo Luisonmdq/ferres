@@ -22,7 +22,7 @@ const barra=el('div',{id:'barra'},destino,el('div',{className:'fila'},
   boton('✔ Ya fui, siguiente',()=>avanzar(true),'ok'),
   boton('Saltar',()=>avanzar(false))),
   el('div',{className:'fila'},
-  boton('Centrar',()=>{siguiendo=true;if(pos)map.setView(pos,17);orientar()}),
+  boton('Centrar',()=>volver()),
   boton('',()=>{girar=!girar;try{localStorage.setItem('ferre-girar',girar?'si':'no')}catch(e){}orientar()},'orientacion'),
   boton('Google Maps',()=>{const id=pendientes()[0];if(id)window.open(maps([id]),'_blank')}),
   boton('Salir',()=>terminar())));
@@ -226,7 +226,7 @@ async function pantallaEncendida(){try{pantalla=await navigator.wakeLock.request
 document.addEventListener('visibilitychange',()=>{if(navegando&&document.visibilityState==='visible')pantallaEncendida()});
 
 function iniciar(){
-  navegando=true;siguiendo=true;
+  navegando=true;siguiendo=true;frenar();
   document.body.classList.add('nav');
   map.closePopup();map.invalidateSize();
   giro.textContent='Buscando tu ubicación…';
@@ -235,7 +235,7 @@ function iniciar(){
 }
 function terminar(){
   if(!navegando)return;
-  navegando=false;saltadas.clear();clearTimeout(regreso);clearTimeout(reintento);limpiar();
+  navegando=false;saltadas.clear();frenar();clearTimeout(reintento);limpiar();
   document.body.classList.remove('nav');
   orientar();
   map.invalidateSize();
@@ -298,16 +298,30 @@ destino.onclick=abrirLista;
 destino.setAttribute('role','button');destino.tabIndex=0;
 elegir.onclick=abrirLista;
 
-// si movés el mapa con los dedos, a los 5 segundos de soltarlo vuelve a seguirte
-const VOLVER=5000;
-let regreso=null;
-function soltar(){
-  siguiendo=false;clearTimeout(regreso);
+// Si movés el mapa, vuelve despacio a donde estás cuando pasan 5 segundos sin tocar nada
+const VOLVER=5000,VIAJE=1800; // milisegundos de espera y de movimiento
+let regreso=null,viaje=null,globo=false;
+function frenar(){clearTimeout(regreso);cancelAnimationFrame(viaje);viaje=null;map.options.zoomSnap=1}
+function soltar(){siguiendo=false;frenar()}
+function esperar(){clearTimeout(regreso);regreso=setTimeout(volver,VOLVER)}
+function volver(){
+  if(!navegando||!pos)return;
+  // con un punto abierto o la lista en pantalla, seguís mirando
+  if(globo||document.body.classList.contains('lista'))return esperar();
+  frenar();
+  const c=map.getCenter(),z=map.getZoom(),inicio=performance.now();
+  map.options.zoomSnap=0;
+  const paso=t=>{
+    const k=Math.min(Math.max((t-inicio)/VIAJE,0),1),e=k<.5?2*k*k:1-(2-2*k)**2/2; // arranca y frena suave
+    map.setView([c.lat+(pos[0]-c.lat)*e,c.lng+(pos[1]-c.lng)*e],z+(17-z)*e,{animate:false});
+    if(k<1)viaje=requestAnimationFrame(paso);
+    else{viaje=null;map.options.zoomSnap=1;siguiendo=true;orientar()}
+  };
+  viaje=requestAnimationFrame(paso);
 }
-function esperar(){
-  clearTimeout(regreso);
-  regreso=setTimeout(()=>{if(!navegando)return;siguiendo=true;map.closePopup();if(pos)map.setView(pos,17);orientar()},VOLVER);
-}
+map.on('popupopen',()=>{globo=true});
+map.on('popupclose',()=>{globo=false});
+barra.addEventListener('pointerdown',()=>{if(!siguiendo&&!viaje)esperar()},true);
 const lienzo=map.getContainer();
 ['touchstart','mousedown'].forEach(t=>lienzo.addEventListener(t,soltar,{capture:true,passive:true}));
 ['touchend','touchcancel'].forEach(t=>lienzo.addEventListener(t,e=>{if(!e.touches.length)esperar()},{capture:true,passive:true}));
