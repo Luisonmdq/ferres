@@ -43,16 +43,8 @@ body.lista #panel{display:flex}
 #panel button.si{background:#d1e7dd;border-color:#1d8e3c}
 #panel input[type=search]{width:100%;box-sizing:border-box;padding:10px;font-size:1rem}
 #filas{flex:1;overflow-y:auto}
-.item{padding:8px 0;border-bottom:1px solid #ddd}
-.item .compro{display:inline-flex;gap:8px;align-items:center;margin:6px 0 0 34px;flex:none}
-.item .compro input{width:20px;height:20px}
-.item .linea{display:flex;gap:8px;align-items:center}
-.item .acciones{display:flex;flex-direction:column;gap:6px}
-.item textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:8px;font:inherit;font-size:1rem}
 .nota{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#0f5132}
 #destino .nota{max-height:3em;overflow:hidden}
-.item label{flex:1;display:flex;gap:10px;align-items:center}
-.item input{width:24px;height:24px;flex:none}
 .item.done label span{opacity:.5}
 #barra .fila button{min-width:0}
 .st{flex-wrap:wrap}
@@ -67,3 +59,14 @@ body.cerrado>*:not(#candado){display:none}
 #panel button.borrar,.pop button.borrar{color:#b3261e}
 .item.noex b,.st.noex summary b,.st.noex summary small{text-decoration:line-through}
 .item.noex small:not(.nota){color:#b3261e}
+/* filas compactas de la lista */
+.item{padding:5px 0;border-bottom:1px solid #ddd}
+.item .cab{display:flex;gap:8px;align-items:flex-start;line-height:1.25}
+.item .cab input{width:20px;height:20px;flex:none;margin:0}
+.item .cab b{font-size:.95rem}
+.item .cab small{color:#555}
+.item .acciones{display:flex;gap:5px;align-items:center;margin:4px 0 0 28px}
+.item .compro{display:flex;gap:4px;align-items:center;font-size:.85rem;margin-right:2px;white-space:nowrap}
+.item .compro input{width:18px;height:18px;margin:0}
+#panel .item button{flex:1;min-width:0;padding:5px 2px;font-size:.82rem;border-radius:8px;white-space:nowrap}
+.item textarea{width:100%;box-sizing:border-box;margin-top:5px;padding:6px;font:inherit;font-size:1rem}

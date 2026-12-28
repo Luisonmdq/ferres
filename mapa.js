@@ -267,21 +267,21 @@ function pintar(){
     if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
     const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no&&!f.noex,disabled:!!f.noex});
     ir.onchange=()=>{set(id,'no',!ir.checked);if(ir.checked){set(id,'vis',false);saltadas.delete(id)}pintar()};
-    const fui=boton(f.vis?'✔ Ya fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
+    const fui=boton(f.vis?'✔ Fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
     const nota=el('small',{className:'nota',textContent:f.notas?'📝 '+f.notas:''});
     const texto=el('textarea',{value:f.notas||'',rows:2,placeholder:'Escribí un detalle',ariaLabel:'Detalle de '+f.n,hidden:!escribiendo.has(id)});
     texto.oninput=()=>{set(id,'notas',texto.value);nota.textContent=texto.value?'📝 '+texto.value:''};
-    const lapiz=boton('✎ Detalle',()=>{
+    const lapiz=boton('✎ Nota',()=>{
       texto.hidden=!texto.hidden;
       if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);texto.focus()}
     });
     const compro=el('input',{type:'checkbox',checked:!!f.compro});
     compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
+    ir.ariaLabel='Ir a '+f.n;
     return el('div',{className:'item'+(f.vis||f.no||f.noex?' done':'')+(f.noex?' noex':'')},
-      el('div',{className:'linea'},
-        el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':coord(id)?'':' · sin ubicación en el mapa')}),nota)),
-        el('div',{className:'acciones'},fui,lapiz,boton(f.noex?'Sí existe':'❌ No existe',()=>{noExiste(id,!f.noex);pintar()},'borrar'))),
-      el('label',{className:'compro'},compro,'Compró'),
+      el('label',{className:'cab'},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),' ',el('small',{textContent:f.dir+(f.noex?' · ❌ No existe':coord(id)?'':' · sin ubicación en el mapa')}),nota)),
+      el('div',{className:'acciones'},el('label',{className:'compro'},compro,'Compró'),fui,lapiz,
+        boton(f.noex?'Sí existe':'No existe',()=>{noExiste(id,!f.noex);pintar()},'borrar')),
       texto);
   }));
   if(S.removed.length)filas.append(boton('↩ Recuperar la última eliminada ('+S.removed.length+')',recuperar));
