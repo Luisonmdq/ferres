@@ -43,10 +43,10 @@ function card(id,n){
  if(f.wa&&ped.length)pd.append(link('Enviar pedido por WhatsApp','https://wa.me/'+waNum(f.wa)+'?text='+encodeURIComponent('Pedido:\n'+ped.map(p=>p.c+' × '+p.p).join('\n'))));
  d.append(pd);
  const move=s=>{const i=r.ids.indexOf(id),j=i+s;if(j<0||j>=r.ids.length)return;[r.ids[i],r.ids[j]]=[r.ids[j],r.ids[i]];save();draw()};
- const up=el('button',{textContent:'↑ Subir'}),dn=el('button',{textContent:'↓ Bajar'}),sel=el('select',{ariaLabel:'Recorrido'},...S.routes.map((x,i)=>el('option',{value:i,textContent:x.n,selected:i===cur}))),del=el('button',{textContent:'Quitar'});
+ const up=el('button',{textContent:'↑ Subir'}),dn=el('button',{textContent:'↓ Bajar'}),sel=el('select',{ariaLabel:'Recorrido'},...S.routes.map((x,i)=>el('option',{value:i,textContent:x.n,selected:i===cur}))),del=el('button',{textContent:'🗑 Eliminar'});
  up.onclick=()=>move(-1);dn.onclick=()=>move(1);
  sel.onchange=()=>{r.ids.splice(r.ids.indexOf(id),1);S.routes[sel.value].ids.push(id);save();draw()};
- del.onclick=()=>{r.ids.splice(r.ids.indexOf(id),1);S.removed.push({id,r:cur});save();draw()};
+ del.onclick=()=>{if(!confirm('¿Eliminar "'+f.n+'"?'))return;r.ids.splice(r.ids.indexOf(id),1);S.removed.push({id,r:cur});save();draw()};
  d.append(el('div',{className:'row'},up,dn,del),el('label',{},'Pasar a otro recorrido',sel));
  const cm=el('input',{type:'checkbox',checked:!!f.compro});
  cm.onchange=()=>{set(id,'compro',cm.checked);draw()};
@@ -58,7 +58,7 @@ function draw(){
  tabs.replaceChildren(...S.routes.map((r,i)=>{const b=el('button',{textContent:r.n+' ('+r.ids.length+')',className:i===cur?'on':''});b.onclick=()=>{cur=i;ar.value=i;draw()};return b}));
  drawLinks();
  list.replaceChildren(...S.routes[cur].ids.map((id,i)=>card(id,i+1)));
- if(S.removed.length){const u=el('button',{textContent:'Recuperar la última quitada ('+S.removed.length+')',className:'btn'});u.onclick=()=>{const x=S.removed.pop();S.routes[x.r].ids.push(x.id);save();draw()};list.append(u)}
+ if(S.removed.length){const u=el('button',{textContent:'Recuperar la última eliminada ('+S.removed.length+')',className:'btn'});u.onclick=()=>{const x=S.removed.pop();S.routes[x.r].ids.push(x.id);save();draw()};list.append(u)}
  const v=ar.value||cur;ar.replaceChildren(...S.routes.map((r,i)=>el('option',{value:i,textContent:r.n})));ar.value=v;fillAfter();
 }
 ar.onchange=fillAfter;

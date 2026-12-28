@@ -48,7 +48,7 @@ function drawMap(){
         if(f.notas)d.append(el('div',{textContent:'📝 '+f.notas}));
         const v=boton(f.vis?'Desmarcar visitada':'✔ Ya fui',()=>{set(id,'vis',!f.vis);map.closePopup();draw()});
         const ficha=boton('Ver ficha',()=>{terminar();cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)});
-        d.append(v,ficha,link('Ir con Google Maps',maps([id])));
+        d.append(v,ficha,link('Ir con Google Maps',maps([id])),boton('🗑 Eliminar punto',()=>{if(eliminar(id,ri)){map.closePopup();if(navegando)limpiar();draw()}},'borrar'));
         if(f.tel)d.append(link('Llamar '+f.tel,'tel:'+f.tel.replace(/[^\d+]/g,'')));
         return d;
       });
@@ -254,6 +254,14 @@ const panel=el('div',{id:'panel',role:'dialog',ariaLabel:'Elegir ferreterías'},
 document.body.append(panel);
 
 const escribiendo=new Set(); // filas con el detalle abierto
+// saca el punto del mapa y de la lista; se puede recuperar
+function eliminar(id,ri){
+  if(!confirm('¿Eliminar "'+get(id).n+'"?'))return false;
+  const ids=S.routes[ri].ids,i=ids.indexOf(id);
+  if(i<0)return false;
+  ids.splice(i,1);S.removed.push({id,r:ri});save();return true;
+}
+function recuperar(){const x=S.removed.pop();if(x){S.routes[x.r].ids.push(x.id);save();pintar()}}
 function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no)});pintar()}
 
 function pintar(){
@@ -278,10 +286,11 @@ function pintar(){
     return el('div',{className:'item'+(f.vis||f.no?' done':'')},
       el('div',{className:'linea'},
         el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}),nota)),
-        el('div',{className:'acciones'},fui,lapiz)),
+        el('div',{className:'acciones'},fui,lapiz,boton('🗑 Eliminar',()=>{if(eliminar(id,cur))pintar()},'borrar'))),
       el('label',{className:'compro'},compro,'Compró'),
       texto);
   }));
+  if(S.removed.length)filas.append(boton('↩ Recuperar la última eliminada ('+S.removed.length+')',recuperar));
 }
 buscar.oninput=pintar;
 
