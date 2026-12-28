@@ -43,8 +43,13 @@ body.lista #panel{display:flex}
 #panel button.si{background:#d1e7dd;border-color:#1d8e3c}
 #panel input[type=search]{width:100%;box-sizing:border-box;padding:10px;font-size:1rem}
 #filas{flex:1;overflow-y:auto}
-.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ddd}
+.item{padding:8px 0;border-bottom:1px solid #ddd}
+.item .linea{display:flex;gap:8px;align-items:center}
+.item .acciones{display:flex;flex-direction:column;gap:6px}
+.item textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:8px;font:inherit;font-size:1rem}
+.nota{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#0f5132}
+#destino .nota{max-height:3em;overflow:hidden}
 .item label{flex:1;display:flex;gap:10px;align-items:center}
 .item input{width:24px;height:24px;flex:none}
-.item.done span{opacity:.5}
+.item.done label span{opacity:.5}
 #barra .fila button{min-width:0}

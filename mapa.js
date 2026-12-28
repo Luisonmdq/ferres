@@ -45,6 +45,7 @@ function drawMap(){
       m.bindTooltip(String(n+1));
       m.bindPopup(()=>{
         const d=el('div',{className:'pop'},el('b',{textContent:(n+1)+'. '+f.n}),el('div',{textContent:f.dir}));
+        if(f.notas)d.append(el('div',{textContent:'📝 '+f.notas}));
         const v=boton(f.vis?'Desmarcar visitada':'✔ Ya fui',()=>{set(id,'vis',!f.vis);map.closePopup();draw()});
         const ficha=boton('Ver ficha',()=>{terminar();cur=ri;open.add(id);draw();setTimeout(()=>list.children[n].scrollIntoView({behavior:'smooth'}),50)});
         d.append(v,ficha,link('Ir con Google Maps',maps([id])));
@@ -148,7 +149,8 @@ function guiar(){
   for(const s of ruta.tramo.steps){if(ini>av+10){paso=s;break}ini+=s.distance}
   const recto=map.distance(pos,c),llegaste=recto<LLEGADA;
   giro.textContent=llegaste?'🏁 Llegaste':paso?'En '+metros(ini-av)+': '+maniobra(paso):'🏁 Estás llegando';
-  destino.replaceChildren(el('b',{textContent:'☰ '+f.n}),el('div',{textContent:f.dir+' · '+metros(Math.max(recto,ruta.tramo.distance-av))}));
+  destino.replaceChildren(el('b',{textContent:'☰ '+f.n}),el('div',{textContent:f.dir+' · '+metros(Math.max(recto,ruta.tramo.distance-av))}),
+    f.notas?el('div',{className:'nota',textContent:'📝 '+f.notas}):'');
   estado.textContent='Próxima: '+f.n+' ('+f.dir+')';
 }
 
@@ -210,6 +212,7 @@ const panel=el('div',{id:'panel',role:'dialog',ariaLabel:'Elegir ferreterías'},
   cuenta,filas);
 document.body.append(panel);
 
+const escribiendo=new Set(); // filas con el detalle abierto
 function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no)});pintar()}
 
 function pintar(){
@@ -218,12 +221,22 @@ function pintar(){
   cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length;
   filas.replaceChildren(...r.ids.map((id,n)=>{
     const f=get(id);
-    if(q&&!(f.n+' '+f.dir).toLowerCase().includes(q))return '';
+    if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
     const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no});
     ir.onchange=()=>{set(id,'no',!ir.checked);if(ir.checked){set(id,'vis',false);saltadas.delete(id)}pintar()};
     const fui=boton(f.vis?'✔ Ya fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
+    const nota=el('small',{className:'nota',textContent:f.notas?'📝 '+f.notas:''});
+    const texto=el('textarea',{value:f.notas||'',rows:2,placeholder:'Escribí un detalle',ariaLabel:'Detalle de '+f.n,hidden:!escribiendo.has(id)});
+    texto.oninput=()=>{set(id,'notas',texto.value);nota.textContent=texto.value?'📝 '+texto.value:''};
+    const lapiz=boton('✎ Detalle',()=>{
+      texto.hidden=!texto.hidden;
+      if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);texto.focus()}
+    });
     return el('div',{className:'item'+(f.vis||f.no?' done':'')},
-      el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}))),fui);
+      el('div',{className:'linea'},
+        el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}),nota)),
+        el('div',{className:'acciones'},fui,lapiz)),
+      texto);
   }));
 }
 buscar.oninput=pintar;
