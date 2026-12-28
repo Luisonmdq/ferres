@@ -29,3 +29,22 @@ body.nav .leaflet-bottom{bottom:190px}
 .yo{background:none;border:0}
 .yo-punto{width:20px;height:20px;margin:4px;border-radius:50%;background:#ffd600;border:3px solid #000}
 .yo-flecha{width:34px;height:34px;background:#000;clip-path:polygon(50% 0,92% 100%,50% 76%,8% 100%)}
+/* lista para elegir */
+#elegir{width:100%;margin-top:8px}
+#destino{cursor:pointer;min-height:2.4em}
+#panel{display:none;position:fixed;inset:0;z-index:1002;background:#fff;color:#17191c;padding:10px;flex-direction:column;gap:8px}
+body.lista{overflow:hidden}
+body.lista #panel{display:flex}
+#panel .fila{display:flex;gap:8px;align-items:center}
+#panel .fila b{flex:1;font-size:1.15rem}
+#panel button{padding:10px 12px;color:#17191c;background:#eef0f3;border:1px solid #c9ccd1;border-radius:10px}
+#panel .fila:not(:first-child) button{flex:1}
+#panel button.ok{background:#1a63d6;border-color:#1a63d6;color:#fff;font-weight:700}
+#panel button.si{background:#d1e7dd;border-color:#1d8e3c}
+#panel input[type=search]{width:100%;box-sizing:border-box;padding:10px;font-size:1rem}
+#filas{flex:1;overflow-y:auto}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ddd}
+.item label{flex:1;display:flex;gap:10px;align-items:center}
+.item input{width:24px;height:24px;flex:none}
+.item.done span{opacity:.5}
+#barra .fila button{min-width:0}

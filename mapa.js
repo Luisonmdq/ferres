@@ -6,11 +6,13 @@ const ESPERA=10000;    // milisegundos mínimos entre recálculos por desvío
 const LLEGADA=60;      // metros para considerar que llegaste
 const COLORES=['#d32f2f','#1a63d6','#1d8e3c','#8e24aa'];
 
-const map=L.map('map').setView([-37.9855,-57.5584],13);
+const map=L.map('map',{rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,bearing:0}).setView([-37.9855,-57.5584],13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
 const marcas=L.layerGroup().addTo(map);
 let linea=null,miPunto=null,pos=null,rumbo=null,velocidad=0,vigia=null,navegando=false,siguiendo=true,ultimo=0,clave='',pantalla=null,reintento=null,ruta=null;
 const saltadas=new Set();
+// true: el mapa gira y lo que tenés adelante queda arriba; false: norte arriba
+let girar=true;try{girar=localStorage.getItem('ferre-girar')!=='no'}catch(e){}
 
 // carteles que se ven sobre el mapa mientras navegás
 const giro=el('div',{id:'giro',role:'status'});
@@ -20,13 +22,14 @@ const barra=el('div',{id:'barra'},destino,el('div',{className:'fila'},
   boton('✔ Ya fui, siguiente',()=>avanzar(true),'ok'),
   boton('Saltar',()=>avanzar(false))),
   el('div',{className:'fila'},
-  boton('Centrar',()=>{siguiendo=true;if(pos)map.setView(pos,17)}),
+  boton('Centrar',()=>{siguiendo=true;if(pos)map.setView(pos,17);orientar()}),
+  boton('',()=>{girar=!girar;try{localStorage.setItem('ferre-girar',girar?'si':'no')}catch(e){}orientar()},'orientacion'),
   boton('Google Maps',()=>{const id=pendientes()[0];if(id)window.open(maps([id]),'_blank')}),
   boton('Salir',()=>terminar())));
 document.body.append(giro,barra);
 
 const coord=id=>{const m=/^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(point(id));return m?[+m[1],+m[2]]:null};
-const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&!saltadas.has(i)&&coord(i)).slice(0,PROXIMAS);
+const pendientes=()=>S.routes[cur].ids.filter(i=>!get(i).vis&&!get(i).no&&!saltadas.has(i)&&coord(i)).slice(0,PROXIMAS);
 const aviso=t=>{estado.textContent=t;if(navegando&&!ruta)giro.textContent=t};
 const metros=m=>m<1000?Math.max(10,Math.round(m/10)*10)+' m':(m/1000).toFixed(1)+' km';
 
@@ -37,6 +40,7 @@ function drawMap(){
     r.ids.forEach((id,n)=>{
       const c=coord(id);if(!c)return;
       const f=get(id);
+      if(f.no&&!f.vis)return; // desmarcada en la lista: no se muestra
       const m=L.circleMarker(c,{radius:9,weight:2,color:'#fff',fillOpacity:1,fillColor:f.vis?'#888':COLORES[ri%4]}).addTo(marcas);
       m.bindTooltip(String(n+1));
       m.bindPopup(()=>{
@@ -61,7 +65,7 @@ function avanzar(visitada){
   draw(); // vuelve a dibujar y recalcula
 }
 
-function limpiar(){if(linea){linea.remove();linea=null}ruta=null;clave='';destino.textContent=''}
+function limpiar(){if(linea){linea.remove();linea=null}ruta=null;clave='';destino.textContent='☰ Ver lista de ferreterías'}
 
 async function calcular(forzar){
   if(!pos){aviso('Buscando tu ubicación…');return}
@@ -83,6 +87,7 @@ async function calcular(forzar){
     if(linea)linea.remove();
     linea=L.polyline(r.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#1a63d6',weight:7,opacity:.75}).addTo(map);
     ruta={id:ids[0],tramo:r.legs[0]};
+    orientar();
     guiar();
   }catch(e){
     clave='';
@@ -116,6 +121,23 @@ function maniobra(s){
   return '⬆ seguí derecho'+calle;
 }
 
+// hacia dónde vas: el GPS en movimiento; quieto y sin dato, hacia donde sigue la línea
+function direccion(){
+  if(rumbo!==null)return rumbo;
+  if(!linea||!pos)return null;
+  const q=linea.getLatLngs().find(q=>map.distance(pos,q)>30);
+  if(!q)return null;
+  const g=Math.PI/180;
+  return (Math.atan2((q.lng-pos[1])*Math.cos(pos[0]*g),q.lat-pos[0])/g+360)%360;
+}
+// gira el mapa según la opción elegida
+function orientar(){
+  const d=navegando&&girar?direccion():0;
+  if(d!==null&&map.setBearing)map.setBearing((360-d)%360);
+  barra.querySelector('.orientacion').textContent=girar?'Norte arriba':'Girar mapa';
+  if(miPunto)miPunto.setIcon(flecha());
+}
+
 // actualiza los carteles según dónde estás
 function guiar(){
   if(!ruta||!pos||!linea)return;
@@ -126,12 +148,12 @@ function guiar(){
   for(const s of ruta.tramo.steps){if(ini>av+10){paso=s;break}ini+=s.distance}
   const recto=map.distance(pos,c),llegaste=recto<LLEGADA;
   giro.textContent=llegaste?'🏁 Llegaste':paso?'En '+metros(ini-av)+': '+maniobra(paso):'🏁 Estás llegando';
-  destino.replaceChildren(el('b',{textContent:f.n}),el('div',{textContent:f.dir+' · '+metros(Math.max(recto,ruta.tramo.distance-av))}));
+  destino.replaceChildren(el('b',{textContent:'☰ '+f.n}),el('div',{textContent:f.dir+' · '+metros(Math.max(recto,ruta.tramo.distance-av))}));
   estado.textContent='Próxima: '+f.n+' ('+f.dir+')';
 }
 
 function flecha(){
-  const g=rumbo===null?'<div class="yo-punto"></div>':'<div class="yo-flecha" style="transform:rotate('+Math.round(rumbo)+'deg)"></div>';
+  const g=rumbo===null?'<div class="yo-punto"></div>':'<div class="yo-flecha" style="transform:rotate('+Math.round(rumbo+(map.getBearing?map.getBearing():0))+'deg)"></div>';
   return L.divIcon({className:'yo',html:g,iconSize:[34,34],iconAnchor:[17,17]});
 }
 
@@ -144,7 +166,8 @@ function ubicar(){
     velocidad=g.coords.speed||0;
     if(velocidad>1&&Number.isFinite(g.coords.heading))rumbo=g.coords.heading;
     if(!miPunto)miPunto=L.marker(pos,{icon:flecha(),zIndexOffset:1000}).addTo(map);
-    miPunto.setLatLng(pos).setIcon(flecha());
+    miPunto.setLatLng(pos);
+    orientar();
     if(navegando){
       if(siguiendo)map.setView(pos,Math.max(map.getZoom(),17));
       if(!linea||desvio(pos)>DESVIO)calcular(false);else guiar();
@@ -165,16 +188,55 @@ function iniciar(){
   map.closePopup();map.invalidateSize();
   giro.textContent='Buscando tu ubicación…';
   if(pos)map.setView(pos,17);
-  ubicar();pantallaEncendida();calcular(true);
+  ubicar();pantallaEncendida();orientar();calcular(true);
 }
 function terminar(){
   if(!navegando)return;
   navegando=false;saltadas.clear();clearTimeout(reintento);limpiar();
   document.body.classList.remove('nav');
+  orientar();
   map.invalidateSize();
   if(pantalla)pantalla.release();
   estado.textContent='';
 }
+
+// lista para elegir a cuáles ir
+const buscar=el('input',{type:'search',placeholder:'Buscar por nombre o calle',ariaLabel:'Buscar'});
+const cuenta=el('div',{className:'mu'}),filas=el('div',{id:'filas'});
+const panel=el('div',{id:'panel',role:'dialog',ariaLabel:'Elegir ferreterías'},
+  el('div',{className:'fila'},el('b',{id:'titulo'}),boton('Listo',()=>cerrarLista(),'ok')),
+  buscar,
+  el('div',{className:'fila'},boton('Marcar todas',()=>todas(false)),boton('Desmarcar todas',()=>todas(true))),
+  cuenta,filas);
+document.body.append(panel);
+
+function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no)});pintar()}
+
+function pintar(){
+  const r=S.routes[cur],q=buscar.value.trim().toLowerCase();
+  panel.querySelector('#titulo').textContent=r.n;
+  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length;
+  filas.replaceChildren(...r.ids.map((id,n)=>{
+    const f=get(id);
+    if(q&&!(f.n+' '+f.dir).toLowerCase().includes(q))return '';
+    const ir=el('input',{type:'checkbox',checked:!f.vis&&!f.no});
+    ir.onchange=()=>{set(id,'no',!ir.checked);if(ir.checked){set(id,'vis',false);saltadas.delete(id)}pintar()};
+    const fui=boton(f.vis?'✔ Ya fui':'Ya fui',()=>{set(id,'vis',!f.vis);pintar()},f.vis?'si':'');
+    return el('div',{className:'item'+(f.vis||f.no?' done':'')},
+      el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}))),fui);
+  }));
+}
+buscar.oninput=pintar;
+
+function abrirLista(){buscar.value='';document.body.classList.add('lista');pintar();filas.scrollTop=0}
+function cerrarLista(){
+  document.body.classList.remove('lista');
+  if(navegando){limpiar();giro.textContent=pendientes().length?'Calculando el camino…':'No quedan paradas marcadas en este recorrido.'}
+  draw();
+}
+destino.onclick=abrirLista;
+destino.setAttribute('role','button');destino.tabIndex=0;
+elegir.onclick=abrirLista;
 
 map.on('dragstart',()=>{siguiendo=false});
 nav.onclick=iniciar;

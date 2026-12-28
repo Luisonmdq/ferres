@@ -17,7 +17,7 @@ const point=id=>{const f=get(id),b=D.base[id];return b&&f.dir===b.dir?b.ll:f.dir
 const link=(txt,href,cls='btn')=>el('a',{href,target:'_blank',rel:'noopener',className:cls,textContent:txt});
 const maps=(ids,from)=>{const p=ids.map(point),d=p.pop();return 'https://www.google.com/maps/dir/?api=1&travelmode=driving'+(from?'&origin='+from:'')+'&destination='+encodeURIComponent(d)+(p.length?'&waypoints='+encodeURIComponent(p.join('|')):'')};
 function drawLinks(){
- const r=S.routes[cur],pend=r.ids.filter(i=>!get(i).vis);links.replaceChildren(el('p',{className:'mu',textContent:pend.length+' pendientes de '+r.ids.length+'. Se empieza en Libertad y San Juan. Una vez que marcás visitadas, sale desde donde estás.'}));
+ const r=S.routes[cur],pend=r.ids.filter(i=>!get(i).vis&&!get(i).no),fuera=r.ids.filter(i=>get(i).no&&!get(i).vis).length;links.replaceChildren(el('p',{className:'mu',textContent:pend.length+' pendientes de '+r.ids.length+(fuera?' ('+fuera+' sin marcar para ir)':'')+'. Se empieza en Libertad y San Juan. Una vez que marcás visitadas, sale desde donde estás.'}));
  for(let i=0;i<pend.length;i+=10){const t=pend.slice(i,i+10);links.append(link('Tramo '+(i/10+1)+': '+get(t[0]).n+' → '+get(t[t.length-1]).n,maps(t,!i&&pend.length===r.ids.length?START:''),'btn go'))}
  links.append(link('Volver a Libertad y San Juan','https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+START));
 }
@@ -48,7 +48,7 @@ function card(id,n){
  sel.onchange=()=>{r.ids.splice(r.ids.indexOf(id),1);S.routes[sel.value].ids.push(id);save();draw()};
  del.onclick=()=>{r.ids.splice(r.ids.indexOf(id),1);S.removed.push({id,r:cur});save();draw()};
  d.append(el('div',{className:'row'},up,dn,del),el('label',{},'Pasar a otro recorrido',sel));
- return el('div',{className:'st'+(f.vis?' done':'')},chk,d);
+ return el('div',{className:'st'+(f.vis||f.no?' done':'')},chk,d);
 }
 function fillAfter(){const ids=S.routes[ar.value].ids;ap.replaceChildren(el('option',{value:-1,textContent:'Al principio'}),...ids.map((i,k)=>el('option',{value:k,textContent:(k+1)+'. '+get(i).n})));ap.value=ids.length-1}
 function draw(){
