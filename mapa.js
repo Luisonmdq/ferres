@@ -218,7 +218,7 @@ function todas(no){S.routes[cur].ids.forEach(id=>{if(!get(id).vis)set(id,'no',no
 function pintar(){
   const r=S.routes[cur],q=buscar.value.trim().toLowerCase();
   panel.querySelector('#titulo').textContent=r.n;
-  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length;
+  cuenta.textContent='Vas a ir a '+r.ids.filter(i=>!get(i).vis&&!get(i).no).length+' de '+r.ids.length+' · ya fuiste a '+r.ids.filter(i=>get(i).vis).length+' · compraron '+r.ids.filter(i=>get(i).compro).length;
   filas.replaceChildren(...r.ids.map((id,n)=>{
     const f=get(id);
     if(q&&!(f.n+' '+f.dir+' '+(f.notas||'')).toLowerCase().includes(q))return '';
@@ -232,10 +232,13 @@ function pintar(){
       texto.hidden=!texto.hidden;
       if(texto.hidden)escribiendo.delete(id);else{escribiendo.add(id);texto.focus()}
     });
+    const compro=el('input',{type:'checkbox',checked:!!f.compro});
+    compro.onchange=()=>{set(id,'compro',compro.checked);pintar()};
     return el('div',{className:'item'+(f.vis||f.no?' done':'')},
       el('div',{className:'linea'},
         el('label',{},ir,el('span',{},el('b',{textContent:(n+1)+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(coord(id)?'':' · sin ubicación en el mapa')}),nota)),
         el('div',{className:'acciones'},fui,lapiz)),
+      el('label',{className:'compro'},compro,'Compró'),
       texto);
   }));
 }

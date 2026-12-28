@@ -44,6 +44,8 @@ body.lista #panel{display:flex}
 #panel input[type=search]{width:100%;box-sizing:border-box;padding:10px;font-size:1rem}
 #filas{flex:1;overflow-y:auto}
 .item{padding:8px 0;border-bottom:1px solid #ddd}
+.item .compro{display:inline-flex;gap:8px;align-items:center;margin:6px 0 0 34px;flex:none}
+.item .compro input{width:20px;height:20px}
 .item .linea{display:flex;gap:8px;align-items:center}
 .item .acciones{display:flex;flex-direction:column;gap:6px}
 .item textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:8px;font:inherit;font-size:1rem}

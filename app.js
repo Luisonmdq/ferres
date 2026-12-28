@@ -27,7 +27,7 @@ function card(id,n){
  const f=get(id),r=S.routes[cur];
  const chk=el('input',{type:'checkbox',checked:!!f.vis,ariaLabel:'Visitada '+f.n});
  chk.onchange=()=>{set(id,'vis',chk.checked);draw()};
- const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir})));
+ const d=el('details',{open:open.has(id)},el('summary',{},el('b',{textContent:n+'. '+f.n}),el('br'),el('small',{textContent:f.dir+(f.compro?' · 🛒 Compró':'')})));
  d.ontoggle=()=>{d.open?open.add(id):open.delete(id)};
  const row=el('div',{className:'row'});
  if(f.tel)row.append(link('Llamar','tel:'+f.tel.replace(/[^\d+]/g,'')));
